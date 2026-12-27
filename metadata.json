@@ -1,0 +1,6 @@
+{
+  "name": "KasFlow",
+  "description": "Aplikasi catatan keuangan pribadi modern dengan pemasukan, pengeluaran, kalender interaktif, lampiran foto struk, dan grafik analitik.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
