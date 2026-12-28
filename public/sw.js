@@ -1,5 +1,11 @@
-const CACHE_NAME = 'saldo-gua-v1';
-const APP_SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
+const CACHE_NAME = 'saldo-gua-v2';
+const APP_BASE_URL = new URL('./', self.registration.scope);
+const APP_SHELL = [
+  APP_BASE_URL.href,
+  new URL('manifest.webmanifest', APP_BASE_URL).href,
+  new URL('icons/icon-192.png', APP_BASE_URL).href,
+  new URL('icons/icon-512.png', APP_BASE_URL).href,
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -24,31 +30,41 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
 
-  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
-    return;
-  }
-
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request).catch(async () => {
-        const cached = await caches.match('/');
-        if (cached) return cached;
-        throw new Error('App shell is not available offline');
-      }),
-    );
+  const apiPath = new URL('api/', APP_BASE_URL).pathname;
+  if (
+    request.method !== 'GET' ||
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith(apiPath)
+  ) {
     return;
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+    (async () => {
+      let response;
+      try {
+        response = await fetch(request);
+      } catch (networkError) {
+        const cached = await caches.match(request);
+        if (cached) return cached;
+
+        if (request.mode === 'navigate') {
+          const appShell = await caches.match(APP_BASE_URL.href);
+          if (appShell) return appShell;
         }
-        return response;
-      });
-    }),
+
+        throw networkError;
+      }
+
+      if (response.ok) {
+        try {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(request, response.clone());
+        } catch (cacheError) {
+          console.warn('Could not update the offline cache:', cacheError);
+        }
+      }
+      return response;
+    })(),
   );
 });
